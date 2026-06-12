@@ -6,36 +6,24 @@ import 'package:my_valentine_app/data/bluetooth_service.dart';
 part 'connection_event.dart';
 part 'connection_state.dart';
 
-/// BLoC responsible for managing the Nearby Connections lifecycle
-/// (permissions, advertising, discovery, connection, disconnection).
 class ConnectionBloc extends Bloc<ConnectionEvent, ConnectionState> {
   final BluetoothService _bluetoothService;
 
   late final StreamSubscription<BluetoothConnectionState> _connectionSub;
 
   ConnectionBloc({required BluetoothService bluetoothService})
-      : _bluetoothService = bluetoothService,
-        super(ConnectionInitial()) {
-    // -----------------------------------------------------------------------
-    // Event handlers
-    // -----------------------------------------------------------------------
+    : _bluetoothService = bluetoothService,
+      super(ConnectionInitial()) {
     on<CheckPermissionsEvent>(_onCheckPermissions);
     on<StartAdvertisingEvent>(_onStartAdvertising);
     on<StartDiscoveryEvent>(_onStartDiscovery);
     on<ConnectionStateChangedEvent>(_onConnectionStateChanged);
     on<DisconnectEvent>(_onDisconnect);
 
-    // -----------------------------------------------------------------------
-    // Subscribe to the service's connection state stream
-    // -----------------------------------------------------------------------
     _connectionSub = _bluetoothService.connectionStateStream.listen(
       (btState) => add(ConnectionStateChangedEvent(btState)),
     );
   }
-
-  // -------------------------------------------------------------------------
-  // Handlers
-  // -------------------------------------------------------------------------
 
   Future<void> _onCheckPermissions(
     CheckPermissionsEvent event,
@@ -48,10 +36,6 @@ class ConnectionBloc extends Bloc<ConnectionEvent, ConnectionState> {
         return;
       }
 
-      // Permissions granted — start both advertising and discovery.
-      // Nearby Connections allows doing both simultaneously with
-      // P2P_POINT_TO_POINT. Whichever phone finds the other first
-      // will initiate the connection automatically.
       emit(ConnectionSearching());
       await _bluetoothService.startAdvertising('Valentine');
       await _bluetoothService.startDiscovery('Valentine');
@@ -117,9 +101,6 @@ class ConnectionBloc extends Bloc<ConnectionEvent, ConnectionState> {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // Cleanup
-  // -------------------------------------------------------------------------
   @override
   Future<void> close() {
     _connectionSub.cancel();
