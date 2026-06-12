@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:my_valentine_app/ui/components/photodialog.dart';
 
 class PhotoCard extends StatefulWidget {
-  const PhotoCard({super.key, required this.message});
+  const PhotoCard({super.key, required this.message, required this.imagePath});
   final String message;
+  final String imagePath;
 
   @override
   State<PhotoCard> createState() => _PhotoCardState();
@@ -26,7 +28,13 @@ class _PhotoCardState extends State<PhotoCard> {
           _angulo = rng.nextDouble() == 0 ? 4 : (rng.nextDouble() * 10) - 5;
         });
       },
-      onTap: () {},
+      onTap: () {
+        showDialog(
+          context: context,
+          builder: (context) =>
+              PhotoDialog(message: widget.message, imagePath: widget.imagePath),
+        );
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
@@ -56,7 +64,7 @@ class _PhotoCardState extends State<PhotoCard> {
               ),
               child: SizedBox.square(
                 dimension: deviceHeight * (141 / 922),
-                child: const Placeholder(),
+                child: Image.asset(widget.imagePath, fit: BoxFit.cover),
               ),
             ),
             Text(

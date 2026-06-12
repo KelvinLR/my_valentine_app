@@ -15,17 +15,10 @@ class HomePage extends StatelessWidget {
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFFFFFFF),
-              Color(0xFFF1FAE1),
-              Color(0xFFF1FED9),
-              Color(0xFFD5E3BE),
-              Color(0xFFBFCFA3),
-            ],
+        decoration: BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage("assets/images/background.jpg"),
+            fit: BoxFit.cover,
           ),
         ),
         child: Column(
@@ -51,13 +44,13 @@ class HomePage extends StatelessWidget {
                     width: deviceWidth * (40 / 428),
                     height: deviceWidth * (40 / 428),
                     decoration: BoxDecoration(
-                      color: const Color.fromARGB(52, 152, 165, 127),
+                      color: const Color.fromARGB(85, 152, 165, 127),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Center(
                       child: Icon(
                         Icons.photo_album_outlined,
-                        color: Color(0xFF98A57F),
+                        color: Color.fromARGB(255, 105, 114, 87),
                       ),
                     ),
                   ),
@@ -69,16 +62,28 @@ class HomePage extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                PhotoCard(message: "primeiro date"),
-                PhotoCard(message: "juntos pra sempre"),
+                PhotoCard(
+                  message: "primeiro date",
+                  imagePath: "assets/images/pic1.png",
+                ),
+                PhotoCard(
+                  message: "vivendo em paz",
+                  imagePath: "assets/images/pic2.png",
+                ),
               ],
             ),
             SizedBox(height: deviceHeight * (16 / 922)),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                PhotoCard(message: "minha paz"),
-                PhotoCard(message: "eu te amo"),
+                PhotoCard(
+                  message: "para sempre a gente",
+                  imagePath: "assets/images/pic3.png",
+                ),
+                PhotoCard(
+                  message: "eu te amo",
+                  imagePath: "assets/images/pic4.png",
+                ),
               ],
             ),
             SizedBox(height: deviceHeight * (16 / 922)),
