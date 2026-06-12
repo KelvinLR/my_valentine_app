@@ -10,6 +10,9 @@ dependencies:
   flutter:
     sdk: flutter
   heart_overlay: ^1.4.1
+  nearby_connections: ^4.0.2
+  flutter_bloc: ^9.1.1
+  permission_handler: ^11.4.0
 
 dev_dependencies:
   flutter_test:
