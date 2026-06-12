@@ -16,7 +16,6 @@ class HomePage extends StatelessWidget {
 
     return MultiBlocListener(
       listeners: [
-        // If Bluetooth disconnects, go back to connection screen
         BlocListener<ConnectionBloc, ConnectionState>(
           listener: (context, state) {
             if (state is ConnectionDisconnected || state is ConnectionInitial) {
@@ -156,7 +155,7 @@ class HomePage extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      isSent ? "Amor enviado! ❤️" : "Enviar amor",
+                                      isSent ? "Amor enviado!" : "Enviar amor",
                                       style: TextStyle(
                                         color: Color(0xFFFFFFFF),
                                         fontWeight: FontWeight.bold,
