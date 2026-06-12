@@ -24,7 +24,7 @@ class LoveDialog extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    "Minha querida,",
+                    "Preciso dizer que te amo, Victor",
                     style: TextStyle(
                       fontFamily: 'BrittanySignature',
                       fontWeight: FontWeight.w600,
