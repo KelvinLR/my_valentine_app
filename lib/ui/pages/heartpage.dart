@@ -6,9 +6,6 @@ class HeartPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    double deviceWidth = MediaQuery.sizeOf(context).width;
-    double deviceHeight = MediaQuery.sizeOf(context).height;
-
     return Scaffold(
       extendBodyBehindAppBar: true,
       body: Container(
