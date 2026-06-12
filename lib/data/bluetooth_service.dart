@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:nearby_connections/nearby_connections.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-/// Represents the current state of the Bluetooth/Nearby connection.
 enum BluetoothConnectionState {
   disconnected,
   advertising,
@@ -14,66 +14,37 @@ enum BluetoothConnectionState {
   connected,
 }
 
-/// Singleton service that wraps the `nearby_connections` package
-/// to handle P2P Bluetooth communication between two phones.
 class BluetoothService {
-  // ---------------------------------------------------------------------------
-  // Singleton
-  // ---------------------------------------------------------------------------
   static final BluetoothService _instance = BluetoothService._internal();
 
   factory BluetoothService() => _instance;
 
   BluetoothService._internal();
 
-  // ---------------------------------------------------------------------------
-  // Constants
-  // ---------------------------------------------------------------------------
   static const String serviceId = 'com.kelvin.valentine';
-  static const Strategy _strategy = Strategy.P2P_POINT_TO_POINT;
+  static const Strategy _strategy = Strategy.P2P_STAR;
 
-  // ---------------------------------------------------------------------------
-  // Nearby instance
-  // ---------------------------------------------------------------------------
   final Nearby _nearby = Nearby();
 
-  // ---------------------------------------------------------------------------
-  // Stream controllers
-  // ---------------------------------------------------------------------------
+  final int _localId = Random().nextInt(1000000);
+
   final StreamController<BluetoothConnectionState> _connectionStateController =
       StreamController<BluetoothConnectionState>.broadcast();
 
   final StreamController<bool> _loveReceivedController =
       StreamController<bool>.broadcast();
 
-  // ---------------------------------------------------------------------------
-  // Public streams
-  // ---------------------------------------------------------------------------
-
-  /// Emits connection state changes.
   Stream<BluetoothConnectionState> get connectionStateStream =>
       _connectionStateController.stream;
 
-  /// Emits `true` whenever a 'LOVE' payload is received from the partner.
   Stream<bool> get loveReceivedStream => _loveReceivedController.stream;
 
-  // ---------------------------------------------------------------------------
-  // Connection state
-  // ---------------------------------------------------------------------------
   String? _connectedEndpointId;
 
-  /// The endpoint ID of the currently connected device, if any.
   String? get connectedEndpointId => _connectedEndpointId;
 
-  /// Whether a peer device is currently connected.
   bool get isConnected => _connectedEndpointId != null;
 
-  // ---------------------------------------------------------------------------
-  // Permissions
-  // ---------------------------------------------------------------------------
-
-  /// Checks and requests the required permissions for Nearby Connections.
-  /// Returns `true` when all permissions have been granted.
   Future<bool> checkPermissions() async {
     try {
       final permissions = <Permission>[
@@ -87,7 +58,6 @@ class BluetoothService {
 
       final statuses = await permissions.request();
 
-      // Consider permission granted if it is either `granted` or `limited`.
       final allGranted = statuses.values.every(
         (status) => status.isGranted || status.isLimited,
       );
@@ -98,18 +68,13 @@ class BluetoothService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Advertising
-  // ---------------------------------------------------------------------------
-
-  /// Starts advertising this device so that discoverers can find it.
-  /// Connections are accepted automatically.
   Future<void> startAdvertising(String userName) async {
     try {
+      final uniqueName = '${userName}_$_localId';
       _connectionStateController.add(BluetoothConnectionState.advertising);
 
       await _nearby.startAdvertising(
-        userName,
+        uniqueName,
         _strategy,
         serviceId: serviceId,
         onConnectionInitiated: _onConnectionInitiated,
@@ -121,31 +86,44 @@ class BluetoothService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Discovery
-  // ---------------------------------------------------------------------------
-
-  /// Starts discovering nearby advertisers. When a device is found a
-  /// connection request is sent automatically.
   Future<void> startDiscovery(String userName) async {
     try {
+      final uniqueName = '${userName}_$_localId';
       _connectionStateController.add(BluetoothConnectionState.discovering);
 
       await _nearby.startDiscovery(
-        userName,
+        uniqueName,
         _strategy,
         serviceId: serviceId,
-        onEndpointFound: (String endpointId, String endpointName, String serviceId) {
-          _connectionStateController.add(BluetoothConnectionState.connecting);
+        onEndpointFound:
+            (String endpointId, String endpointName, String svcId) async {
+              try {
+                final parts = endpointName.split('_');
+                if (parts.length >= 2) {
+                  final remoteId = int.parse(parts.last);
 
-          _nearby.requestConnection(
-            userName,
-            endpointId,
-            onConnectionInitiated: _onConnectionInitiated,
-            onConnectionResult: _onConnectionResult,
-            onDisconnected: _onDisconnected,
-          );
-        },
+                  if (_localId < remoteId) {
+                    _nearby.stopDiscovery();
+                    _connectionStateController.add(
+                      BluetoothConnectionState.connecting,
+                    );
+
+                    await _nearby.requestConnection(
+                      uniqueName,
+                      endpointId,
+                      onConnectionInitiated: _onConnectionInitiated,
+                      onConnectionResult: _onConnectionResult,
+                      onDisconnected: _onDisconnected,
+                    );
+                  } else {
+                    // We have the larger ID. Do nothing and wait for the remote device
+                    // (which has the smaller ID) to request the connection.
+                  }
+                }
+              } catch (e) {
+                // Fallback if parsing fails or any other error occurs
+              }
+            },
         onEndpointLost: (String? endpointId) {
           // Endpoint lost before connecting — nothing to handle.
         },
@@ -155,11 +133,6 @@ class BluetoothService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Sending payload
-  // ---------------------------------------------------------------------------
-
-  /// Sends a 'LOVE' payload to the connected endpoint.
   Future<void> sendLove() async {
     if (_connectedEndpointId == null) return;
 
@@ -167,15 +140,10 @@ class BluetoothService {
       final bytes = Uint8List.fromList(utf8.encode('LOVE'));
       await _nearby.sendBytesPayload(_connectedEndpointId!, bytes);
     } catch (e) {
-      // Fail silently — UI layer handles error via BLoC state.
+      // todo: raise error
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Disconnect
-  // ---------------------------------------------------------------------------
-
-  /// Disconnects from the current endpoint and stops advertising / discovery.
   void disconnect() {
     try {
       if (_connectedEndpointId != null) {
@@ -191,31 +159,18 @@ class BluetoothService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Dispose
-  // ---------------------------------------------------------------------------
-
-  /// Cleans up stream controllers and disconnects.
   void dispose() {
     disconnect();
     _connectionStateController.close();
     _loveReceivedController.close();
   }
 
-  // ---------------------------------------------------------------------------
-  // Private callbacks
-  // ---------------------------------------------------------------------------
-
-  /// Called when a connection is initiated (by either advertising or discovery).
-  /// Automatically accepts the connection and registers the payload listener.
   void _onConnectionInitiated(String endpointId, ConnectionInfo info) {
     _connectionStateController.add(BluetoothConnectionState.connecting);
 
-    // Accept the connection automatically.
     _nearby.acceptConnection(
       endpointId,
       onPayLoadRecieved: (String endId, Payload payload) {
-        // Check if the payload contains the 'LOVE' message.
         if (payload.type == PayloadType.BYTES && payload.bytes != null) {
           final message = utf8.decode(payload.bytes!);
           if (message == 'LOVE') {
@@ -226,13 +181,11 @@ class BluetoothService {
     );
   }
 
-  /// Called when the connection result is known.
   void _onConnectionResult(String endpointId, Status status) {
     if (status == Status.CONNECTED) {
       _connectedEndpointId = endpointId;
       _connectionStateController.add(BluetoothConnectionState.connected);
 
-      // Stop advertising / discovery once connected.
       _nearby.stopAdvertising();
       _nearby.stopDiscovery();
     } else {
@@ -241,7 +194,6 @@ class BluetoothService {
     }
   }
 
-  /// Called when the connected endpoint disconnects.
   void _onDisconnected(String endpointId) {
     _connectedEndpointId = null;
     _connectionStateController.add(BluetoothConnectionState.disconnected);
